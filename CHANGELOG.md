@@ -4,6 +4,28 @@ All notable changes to this plugin will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this plugin adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] — 2026-05-13
+
+### Added
+- **New `github_list_my_open_prs` tool**: lists PRs the authenticated user opened (across configured repos or a custom set), grouped by status: awaiting review, in review, draft, and stale. Different from `github_list_review_prs` which shows PRs others opened that need YOUR review.
+- **`github_summarize_pr` accepts a missing/null `prNumber`**: when omitted, the tool resolves to the most recently opened PR in the repo. Enables natural prompts like "summarize the latest PR in chris-openclaw/podcast-pipeline."
+- **Friendly error handling** across all tools via a new `withFriendlyErrors` helper in the GitHub client. Translates common GitHub API errors into clear messages:
+  - 401: prompts to regenerate the token with the right scopes
+  - 403: distinguishes rate limits (with reset time) from permission denials
+  - 404: clean "not found or no access" message
+  - 422: surfaces the validation reason
+- **Better empty-state messages** in `github_list_review_prs` and `github_weekly_digest`: when nothing is found, suggests other tools that might help.
+- **Cross-section suggestions** in `github_weekly_digest` when everything is quiet across all repos.
+
+### Changed
+- `summarize_pr.parameters.prNumber` is now optional
+- Tool count increased from 5 to 6
+- Plugin manifest version bumped to 0.2.0; package.json and user-agent string updated to match
+
+### Notes
+- "Latest" PR lookup uses `created` sort descending and picks the first open PR. If the repo has no open PRs, the tool returns a friendly message with suggested alternatives.
+- The friendly error helper logs only the human-readable message; full stack traces remain in OpenClaw's standard logs for debugging.
+
 ## [0.1.1] — 2026-05-13
 
 ### Fixed

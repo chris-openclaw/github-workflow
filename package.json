@@ -1,6 +1,6 @@
 {
   "name": "@chris-openclaw/github-workflow",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "OpenClaw plugin: manage your GitHub work — PR review queue, PR summarization, issue triage, release notes, weekly digest.",
   "author": "Chris Case <chris@morningstardesigns.com>",
   "license": "SEE LICENSE IN ClawHub",

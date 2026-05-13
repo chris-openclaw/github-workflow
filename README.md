@@ -2,16 +2,26 @@
 
 An OpenClaw plugin that manages your GitHub work without leaving your AI assistant. Pull requests to review, issues to triage, release notes to draft, weekly digests of what shipped — all in one place.
 
-**Current version: 0.1.0** (early release)
+**Current version: 0.2.0**
+
+## What's new in 0.2.0
+
+- **New `github_list_my_open_prs` tool**: see PRs *you* opened (grouped by status — awaiting review, in review, draft, stale). Different from `list_review_prs` which shows PRs others opened that need your review.
+- **`github_summarize_pr` now accepts "latest"**: omit the prNumber and the tool resolves to the most recently opened PR in the repo. Lets you say "summarize the latest PR in chris-openclaw/podcast-pipeline" without remembering the number.
+- **Friendly error handling**: rate limits, expired tokens, missing repos, and permission errors all produce clear messages instead of cryptic stack traces.
+- **Better empty-state messages**: when nothing is found, suggests other tools that might help.
+
+See [CHANGELOG.md](CHANGELOG.md) for the full release history.
 
 ## What it does
 
-Five agent tools, all surfaced to the LLM:
+Six agent tools, all surfaced to the LLM:
 
 | Tool | What it does |
 |---|---|
-| `github_list_review_prs` | Lists open PRs across your configured repos where you've been requested as a reviewer. Sorted by age, with risk hints from PR titles. |
-| `github_summarize_pr` | Summarizes a specific PR: what changed, risk signals (auth/migrations/public APIs), file groupings, and 3-5 suggested review questions. |
+| `github_list_review_prs` | PRs across your configured repos where you've been requested as a reviewer. Sorted by age, with risk hints from PR titles. |
+| `github_list_my_open_prs` (0.2) | PRs you opened. Grouped by status: awaiting review, in review, draft, stale. |
+| `github_summarize_pr` | Summarizes a PR: what changed, risk signals (auth/migrations/public APIs), file groupings, and 3-5 suggested review questions. Accepts "latest" if no number given. |
 | `github_triage_issues` | Surfaces stale, un-triaged, high-heat, and assigned-to-you issues in a repo. |
 | `github_release_notes` | Generates release notes between any two refs (tags, branches, SHAs). Three styles: Keep-a-Changelog, simple, or Conventional Commits. |
 | `github_weekly_digest` | Cross-repo digest: what shipped this week, what's still open, what issues need attention. |

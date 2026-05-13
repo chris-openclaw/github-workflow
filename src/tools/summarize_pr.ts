@@ -13,7 +13,7 @@ import type { GitHubClient } from "../github-client.js";
 
 export interface SummarizePrOptions {
   repo: string;
-  prNumber: number;
+  prNumber?: number; // optional in v0.2; if missing, the latest open PR is used
   depth: "quick" | "standard" | "deep";
 }
 
@@ -23,12 +23,36 @@ export async function summarizePr(
 ): Promise<string> {
   const { owner, repo } = gh.parseRepo(opts.repo);
 
+  // If no PR number was given, find the latest open PR in the repo.
+  let prNumber = opts.prNumber;
+  if (prNumber == null) {
+    const latestRes = await gh.octokit.rest.pulls.list({
+      owner,
+      repo,
+      state: "open",
+      sort: "created",
+      direction: "desc",
+      per_page: 1,
+    });
+    if (latestRes.data.length === 0) {
+      return [
+        `No open PRs found in ${opts.repo}.`,
+        "",
+        "Suggestions:",
+        "- Try a specific PR number: `summarize PR #123 in ${repo}`",
+        "- Check what shipped recently: `github_weekly_digest`",
+        "- See triage candidates: `github_triage_issues`",
+      ].join("\n");
+    }
+    prNumber = latestRes.data[0].number;
+  }
+
   const [prRes, filesRes] = await Promise.all([
-    gh.octokit.rest.pulls.get({ owner, repo, pull_number: opts.prNumber }),
+    gh.octokit.rest.pulls.get({ owner, repo, pull_number: prNumber }),
     gh.octokit.rest.pulls.listFiles({
       owner,
       repo,
-      pull_number: opts.prNumber,
+      pull_number: prNumber,
       per_page: 100,
     }),
   ]);

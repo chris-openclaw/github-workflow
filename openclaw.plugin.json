@@ -1,8 +1,8 @@
 {
   "id": "github-workflow",
   "name": "GitHub Workflow",
-  "version": "0.1.0",
-  "description": "Manage your GitHub work from inside OpenClaw. List PRs needing review, summarize any PR, triage stale issues, draft release notes, and generate a weekly digest of what shipped.",
+  "version": "0.2.0",
+  "description": "Manage your GitHub work from inside OpenClaw. List PRs needing review, list your own open PRs, summarize any PR (including the latest by default), triage stale issues, draft release notes, and generate a weekly digest of what shipped. Includes friendly error handling for rate limits and auth failures.",
   "skills": ["./skills/github-workflow"],
   "configSchema": {
     "type": "object",

@@ -1,7 +1,7 @@
 ---
 name: github-workflow
-version: "0.1.0"
-description: "Use this skill when the user asks about pull requests, code review, GitHub issues, release notes, changelog generation, or wants a status check on their repos. Key triggers: 'PRs to review,' 'what's waiting on me,' 'summarize this PR,' 'review #123,' 'triage open issues,' 'generate release notes,' 'what shipped this week,' 'weekly digest,' 'GitHub status,' 'stale PRs,' 'old issues,' or any mention of a specific GitHub PR or issue number in a developer context. This skill exposes five tools (github_list_review_prs, github_summarize_pr, github_triage_issues, github_release_notes, github_weekly_digest) and orchestrates how to use them effectively."
+version: "0.2.0"
+description: "Use this skill when the user asks about pull requests, code review, GitHub issues, release notes, changelog generation, or wants a status check on their repos. Key triggers: 'PRs to review,' 'my open PRs,' 'what am I working on,' 'what's waiting on me,' 'summarize this PR,' 'summarize the latest PR,' 'review #123,' 'triage open issues,' 'generate release notes,' 'what shipped this week,' 'weekly digest,' 'GitHub status,' 'stale PRs,' 'old issues,' or any mention of a specific GitHub PR or issue number in a developer context. This skill exposes six tools (github_list_review_prs, github_list_my_open_prs, github_summarize_pr, github_triage_issues, github_release_notes, github_weekly_digest) and orchestrates how to use them effectively."
 metadata:
   openclaw:
     emoji: 🐙
@@ -21,11 +21,22 @@ Default to using the configured `defaultRepos` from plugin config. Override only
 After running, present the result as-is (it's already formatted Markdown) and offer to summarize any specific PR they want a deeper look at.
 
 ### `github_summarize_pr`
-Trigger when the user pastes a PR URL or number, or says "summarize this PR" / "what's in #123?" / "review the Stripe migration PR for me."
+Trigger when the user pastes a PR URL or number, says "summarize this PR" / "what's in #123?" / "review the Stripe migration PR for me," or asks about "the latest PR in [repo]."
+
+**prNumber is now optional (v0.2):** if the user says "summarize the latest PR in [repo]" or just "what's the latest PR in [repo] about," call this tool with the repo and NO prNumber. The tool auto-resolves to the most recently opened PR.
 
 Default to `depth: "standard"`. Use `quick` if the user wants speed ("just give me the gist"); use `deep` if the user wants to actually understand the changes ("walk me through it" or "what changed in detail").
 
 Always include the URL in your final response so the user can click through.
+
+### `github_list_my_open_prs` (new in v0.2)
+Trigger when the user asks: "what am I working on?" / "what are my open PRs?" / "where are my PRs?" / "anything I've got pending?" / "my work in flight."
+
+This is different from `github_list_review_prs` — that's PRs others opened that the user needs to review. This is the user's OWN open work.
+
+The tool groups output by status: awaiting review (no comments yet), in review (active discussion), draft, and stale (no activity in 14+ days by default). Pass these through to the user as-is.
+
+If the user wants both views, run both tools and present them in sequence.
 
 ### `github_triage_issues`
 Trigger when the user asks: "what issues need attention?" / "triage [repo]" / "what's stale?" / "any unanswered issues?"

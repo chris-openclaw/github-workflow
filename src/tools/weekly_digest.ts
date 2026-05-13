@@ -117,5 +117,17 @@ export async function weeklyDigest(
   const summary = `**Totals across ${opts.repos.length} repos**: ${totalMerged} merged, ${totalOpen} open PRs, ${totalIssues} open issues.\n`;
   lines.splice(2, 0, summary);
 
+  // Helpful "what to do next" footer if everything is quiet.
+  if (totalMerged === 0 && totalOpen === 0 && totalIssues === 0) {
+    lines.push("\n---");
+    lines.push("_Everything's quiet across these repos. Possible next moves:_");
+    lines.push("- _See PRs you need to review elsewhere: `github_list_review_prs`_");
+    lines.push("- _See your own work in flight: `github_list_my_open_prs`_");
+    lines.push("- _Adjust the repos this digest covers in your plugin config (`defaultRepos`)._");
+  } else if (totalMerged === 0) {
+    lines.push("\n---");
+    lines.push("_No merges this week — work is in flight but nothing has shipped yet._");
+  }
+
   return lines.join("\n");
 }

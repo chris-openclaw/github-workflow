@@ -16,6 +16,7 @@ import type { OpenClawPluginDefinition } from "openclaw/plugin-sdk";
 import { Type } from "@sinclair/typebox";
 import { createGitHubClient } from "./github-client.js";
 import { listReviewPrs } from "./tools/list_review_prs.js";
+import { listMyOpenPrs } from "./tools/list_my_open_prs.js";
 import { summarizePr } from "./tools/summarize_pr.js";
 import { triageIssues } from "./tools/triage_issues.js";
 import { releaseNotes } from "./tools/release_notes.js";
@@ -84,10 +85,14 @@ const plugin: OpenClawPluginDefinition = {
       }),
       async execute(_id, params) {
         const repos = params.repos ?? defaultRepos;
-        const result = await listReviewPrs(gh, {
-          repos,
-          maxAgeDays: params.maxAgeDays ?? 30,
-        });
+        const result = await gh.withFriendlyErrors(
+          () =>
+            listReviewPrs(gh, {
+              repos,
+              maxAgeDays: params.maxAgeDays ?? 30,
+            }),
+          "list_review_prs"
+        );
         return { content: [{ type: "text", text: result }] };
       },
     });
@@ -96,14 +101,17 @@ const plugin: OpenClawPluginDefinition = {
     api.registerTool({
       name: "github_summarize_pr",
       description:
-        "Summarize a specific pull request. Returns: what changed (files and intent), risk areas (auth, migrations, public APIs, large diffs), and 3-5 suggested review questions to ask the author.",
+        "Summarize a pull request. Returns: what changed (files and intent), risk areas (auth, migrations, public APIs, large diffs), and 3-5 suggested review questions to ask the author. If prNumber is omitted, summarizes the most recently opened PR in the repo (handy for 'summarize the latest PR in X').",
       parameters: Type.Object({
         repo: Type.String({
           description: "Repository in 'owner/repo' format.",
         }),
-        prNumber: Type.Number({
-          description: "Pull request number.",
-        }),
+        prNumber: Type.Optional(
+          Type.Number({
+            description:
+              "Pull request number. If omitted, the most recently opened PR in the repo is used.",
+          })
+        ),
         depth: Type.Optional(
           Type.Union([Type.Literal("quick"), Type.Literal("standard"), Type.Literal("deep")], {
             description:
@@ -113,11 +121,48 @@ const plugin: OpenClawPluginDefinition = {
         ),
       }),
       async execute(_id, params) {
-        const result = await summarizePr(gh, {
-          repo: params.repo,
-          prNumber: params.prNumber,
-          depth: params.depth ?? "standard",
-        });
+        const result = await gh.withFriendlyErrors(
+          () =>
+            summarizePr(gh, {
+              repo: params.repo,
+              prNumber: params.prNumber,
+              depth: params.depth ?? "standard",
+            }),
+          `summarize_pr(${params.repo}${params.prNumber ? `#${params.prNumber}` : " latest"})`
+        );
+        return { content: [{ type: "text", text: result }] };
+      },
+    });
+
+    // ---- Tool 2b (new in 0.2): List PRs I opened ----
+    api.registerTool({
+      name: "github_list_my_open_prs",
+      description:
+        "List pull requests opened by the authenticated user across configured repos. Different from github_list_review_prs which shows PRs others opened that need YOUR review — this is YOUR own work in flight. Groups by status: awaiting review, in review, draft, stale.",
+      parameters: Type.Object({
+        repos: Type.Optional(
+          Type.Array(Type.String(), {
+            description:
+              "Optional override of default repos. If omitted, uses plugin config defaultRepos.",
+          })
+        ),
+        staleAfterDays: Type.Optional(
+          Type.Number({
+            description: "Flag PRs as stale if no activity in this many days. Default: 14.",
+            default: 14,
+          })
+        ),
+      }),
+      async execute(_id, params) {
+        const repos = params.repos ?? defaultRepos;
+        const result = await gh.withFriendlyErrors(
+          () =>
+            listMyOpenPrs(gh, {
+              repos,
+              staleAfterDays: params.staleAfterDays ?? 14,
+            }),
+          "list_my_open_prs"
+        );
         return { content: [{ type: "text", text: result }] };
       },
     });
@@ -145,11 +190,15 @@ const plugin: OpenClawPluginDefinition = {
         ),
       }),
       async execute(_id, params) {
-        const result = await triageIssues(gh, {
-          repo: params.repo,
-          staleAfterDays: params.staleAfterDays ?? 30,
-          includeAssignedToMe: params.includeAssignedToMe ?? true,
-        });
+        const result = await gh.withFriendlyErrors(
+          () =>
+            triageIssues(gh, {
+              repo: params.repo,
+              staleAfterDays: params.staleAfterDays ?? 30,
+              includeAssignedToMe: params.includeAssignedToMe ?? true,
+            }),
+          `triage_issues(${params.repo})`
+        );
         return { content: [{ type: "text", text: result }] };
       },
     });
@@ -177,12 +226,16 @@ const plugin: OpenClawPluginDefinition = {
         ),
       }),
       async execute(_id, params) {
-        const result = await releaseNotes(gh, {
-          repo: params.repo,
-          base: params.base,
-          head: params.head,
-          style: params.style ?? "keepachangelog",
-        });
+        const result = await gh.withFriendlyErrors(
+          () =>
+            releaseNotes(gh, {
+              repo: params.repo,
+              base: params.base,
+              head: params.head,
+              style: params.style ?? "keepachangelog",
+            }),
+          `release_notes(${params.repo} ${params.base}...${params.head})`
+        );
         return { content: [{ type: "text", text: result }] };
       },
     });
@@ -219,16 +272,20 @@ const plugin: OpenClawPluginDefinition = {
             ],
           };
         }
-        const result = await weeklyDigest(gh, {
-          repos,
-          days: params.days ?? 7,
-        });
+        const result = await gh.withFriendlyErrors(
+          () =>
+            weeklyDigest(gh, {
+              repos,
+              days: params.days ?? 7,
+            }),
+          "weekly_digest"
+        );
         return { content: [{ type: "text", text: result }] };
       },
     });
 
     (api as any).logger?.info?.(
-      `[github-workflow] Registered 5 tools. Default repos: ${defaultRepos.length}. ` +
+      `[github-workflow] Registered 6 tools. Default repos: ${defaultRepos.length}. ` +
         `Auth: ${token ? "OK" : "MISSING"}.`
     );
   },

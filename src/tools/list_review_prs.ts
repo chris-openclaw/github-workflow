@@ -47,7 +47,15 @@ export async function listReviewPrs(
   });
 
   if (data.total_count === 0) {
-    return `No PRs awaiting your review${opts.repos.length > 0 ? ` in: ${opts.repos.join(", ")}` : ""}.`;
+    const repoNote = opts.repos.length > 0 ? ` in: ${opts.repos.join(", ")}` : "";
+    return [
+      `No PRs awaiting your review${repoNote}.`,
+      "",
+      "Suggestions:",
+      "- Want to see your own open PRs? Use `github_list_my_open_prs`.",
+      "- Want a status overview? Use `github_weekly_digest`.",
+      "- Want to find old issues that need attention? Use `github_triage_issues`.",
+    ].join("\n");
   }
 
   // Group by repo for readability.
