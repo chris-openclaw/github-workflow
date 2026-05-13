@@ -26,20 +26,42 @@ const plugin: OpenClawPluginDefinition = {
   name: "GitHub Workflow",
 
   register(api) {
-    // Resolve config and build the shared GitHub client.
-    const config = api.config.get("plugins.github-workflow") ?? {};
-    const tokenEnv = config.auth?.tokenEnv ?? "GITHUB_TOKEN";
+    // Resolve config defensively — different OpenClaw versions expose config differently.
+    // Try the documented plugins.entries.<id>.config path; fall back to a flatter path;
+    // fall back to env-only defaults if neither is available.
+    let pluginConfig: any = {};
+    try {
+      const cfg: any = (api as any).config;
+      if (cfg) {
+        if (typeof cfg.get === "function") {
+          pluginConfig =
+            cfg.get("plugins.entries.github-workflow.config") ??
+            cfg.get("plugins.github-workflow") ??
+            {};
+        } else if (typeof cfg === "object") {
+          // If config is a plain object, try nested access.
+          pluginConfig =
+            cfg?.plugins?.entries?.["github-workflow"]?.config ??
+            cfg?.plugins?.["github-workflow"] ??
+            {};
+        }
+      }
+    } catch (err) {
+      (api as any).logger?.warn?.(`[github-workflow] Failed to read plugin config: ${err}`);
+    }
+
+    const tokenEnv: string = pluginConfig?.auth?.tokenEnv ?? "GITHUB_TOKEN";
     const token = process.env[tokenEnv];
 
     if (!token) {
-      api.logger.warn(
+      (api as any).logger?.warn?.(
         `[github-workflow] No token found in env var "${tokenEnv}". ` +
-          `Tools will fail until a PAT is set. Required scopes: repo, read:user.`
+          `Tools will return auth errors until a PAT is set. Required scopes: repo, read:user.`
       );
     }
 
     const gh = createGitHubClient({ token });
-    const defaultRepos: string[] = config.defaultRepos ?? [];
+    const defaultRepos: string[] = pluginConfig?.defaultRepos ?? [];
 
     // ---- Tool 1: List PRs needing my review ----
     api.registerTool({
@@ -205,7 +227,7 @@ const plugin: OpenClawPluginDefinition = {
       },
     });
 
-    api.logger.info(
+    (api as any).logger?.info?.(
       `[github-workflow] Registered 5 tools. Default repos: ${defaultRepos.length}. ` +
         `Auth: ${token ? "OK" : "MISSING"}.`
     );

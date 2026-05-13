@@ -3,61 +3,64 @@
   "name": "GitHub Workflow",
   "version": "0.1.0",
   "description": "Manage your GitHub work from inside OpenClaw. List PRs needing review, summarize any PR, triage stale issues, draft release notes, and generate a weekly digest of what shipped.",
-  "author": "Chris Case (chris-openclaw)",
-  "homepage": "https://github.com/chris-openclaw/github-workflow",
-  "license": "Managed by ClawHub",
-  "extensions": [
-    "./src/index.ts"
-  ],
-  "skills": [
-    "./skills/github-workflow"
-  ],
-  "config": {
-    "schema": {
-      "type": "object",
-      "properties": {
-        "auth": {
-          "type": "object",
-          "description": "GitHub authentication. Use a Personal Access Token (PAT) for v0.1.0; GitHub App support is planned for v0.2.",
-          "properties": {
-            "method": {
-              "type": "string",
-              "enum": ["pat", "github-app"],
-              "default": "pat"
-            },
-            "tokenEnv": {
-              "type": "string",
-              "default": "GITHUB_TOKEN",
-              "description": "Environment variable name containing the PAT. Required scopes: repo, read:user."
-            },
-            "githubAppId": {
-              "type": "string",
-              "description": "Reserved for v0.2 GitHub App support."
-            }
+  "skills": ["./skills/github-workflow"],
+  "configSchema": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+      "auth": {
+        "type": "object",
+        "description": "GitHub authentication. Use a Personal Access Token (PAT) for v0.1.0; GitHub App support is planned for v0.2.",
+        "additionalProperties": false,
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": ["pat", "github-app"],
+            "default": "pat"
           },
-          "required": ["method"]
+          "tokenEnv": {
+            "type": "string",
+            "default": "GITHUB_TOKEN",
+            "description": "Environment variable name containing the PAT. Required scopes: repo, read:user."
+          },
+          "githubAppId": {
+            "type": "string",
+            "description": "Reserved for v0.2 GitHub App support."
+          }
         },
-        "defaultRepos": {
-          "type": "array",
-          "description": "Repositories to include in cross-repo queries (weekly digest, list_review_prs). Format: owner/repo.",
-          "items": { "type": "string" },
-          "default": []
-        },
-        "weeklyDigest": {
-          "type": "object",
-          "properties": {
-            "enabled": { "type": "boolean", "default": false },
-            "scheduleCron": { "type": "string", "default": "0 9 * * 1", "description": "When to auto-generate. Default: Mondays 9 AM." },
-            "channel": { "type": "string", "description": "Optional channel ID to post the digest to." }
+        "required": ["method"]
+      },
+      "defaultRepos": {
+        "type": "array",
+        "description": "Repositories to include in cross-repo queries (weekly digest, list_review_prs). Format: owner/repo.",
+        "items": { "type": "string" },
+        "default": []
+      },
+      "weeklyDigest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "enabled": { "type": "boolean", "default": false },
+          "scheduleCron": {
+            "type": "string",
+            "default": "0 9 * * 1",
+            "description": "When to auto-generate. Default: Mondays 9 AM."
+          },
+          "channel": {
+            "type": "string",
+            "description": "Optional channel ID to post the digest to."
           }
         }
-      },
-      "required": ["auth"]
+      }
     }
   },
-  "openclaw": {
-    "minVersion": "5.0.0",
-    "capabilities": ["tools"],
-    "tags": ["github", "developer-tools", "pull-request", "issue-triage", "release-notes", "code-review"]
+  "uiHints": {
+    "auth.tokenEnv": {
+      "label": "GitHub token env var",
+      "placeholder": "GITHUB_TOKEN"
+    },
+    "defaultRepos": {
+      "label": "Default repos (owner/repo format)"
+    }
   }
 }
