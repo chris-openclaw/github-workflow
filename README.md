@@ -111,7 +111,25 @@ The agent automatically picks the right tool based on what you ask:
 > "What shipped across my repos this week?"
 > → calls `github_weekly_digest`
 
-## What's coming in v0.2
+## Optional X/Twitter Handoff With TweetClaw
+
+Use this plugin for GitHub source material, then hand a public summary to [TweetClaw](https://github.com/Xquik-dev/tweetclaw) when the same OpenClaw workspace needs structured X/Twitter follow-up.
+
+```bash
+openclaw plugins install @xquik/tweetclaw
+openclaw config set plugins.entries.tweetclaw.config.apiKey "$XQUIK_API_KEY"
+openclaw config set tools.alsoAllow '["github_release_notes", "github_weekly_digest", "explore", "tweetclaw"]'
+```
+
+Useful handoffs:
+
+- Generate release notes with `github_release_notes`, then use TweetClaw to draft or post tweets and post tweet replies after explicit approval.
+- Build a weekly digest with `github_weekly_digest`, then use TweetClaw to search tweets, search tweet replies, scrape tweets, and monitor tweets for public response around the shipped work.
+- Use GitHub issue triage for source-of-truth follow-up, while TweetClaw handles follower export, user lookup, media upload, media download, direct messages, webhooks, and giveaway draws when those X/Twitter workflows are part of the release process.
+
+Keep `GITHUB_TOKEN` and `XQUIK_API_KEY` in separate environment variables. Do not paste either token into prompts, PR descriptions, release notes, or generated social copy.
+
+## What's coming next
 
 - GitHub App authentication (in addition to PATs)
 - `github_post_review` with explicit approval gating
@@ -124,7 +142,7 @@ See [CHANGELOG.md](CHANGELOG.md) for the full release history.
 
 ## Limits
 
-- v0.1.0 is read-only. The plugin never posts comments, merges PRs, or modifies code.
+- The current release is read-only. The plugin never posts comments, merges PRs, or modifies code.
 - Token-bound: only sees repos the configured token can access.
 - No webhook listener yet — all operations are on-demand.
 
@@ -133,8 +151,8 @@ See [CHANGELOG.md](CHANGELOG.md) for the full release history.
 | Field | Value |
 |---|---|
 | ID | `github-workflow` |
-| Version | 0.1.0 |
+| Version | 0.2.0 |
 | Author | Chris Case ([chris-openclaw](https://github.com/chris-openclaw)) |
-| Capabilities | Agent tools (5) |
+| Capabilities | Agent tools (6) |
 | OpenClaw min version | 5.0.0 |
 | Companion skill | `github-workflow` (shipped in plugin) |
