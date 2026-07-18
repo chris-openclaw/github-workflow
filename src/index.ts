@@ -1,18 +1,18 @@
 /**
  * GitHub Workflow plugin for OpenClaw
  *
- * Registers five agent tools:
- *   1. github_list_review_prs    — list PRs across configured repos that need my review
- *   2. github_summarize_pr        — summarize a single PR with risk signals and review questions
- *   3. github_triage_issues       — surface stale, busy, or unlabeled issues in a repo
- *   4. github_release_notes       — generate release notes between two refs (tags or branches)
- *   5. github_weekly_digest       — across configured repos, "what shipped" and "what's stuck" this week
+ * Registers six agent tools:
+ *   1. github_list_review_prs - list PRs across configured repos that need my review
+ *   2. github_summarize_pr - summarize a PR with risk signals and review questions
+ *   3. github_list_my_open_prs - list PRs opened by the authenticated user
+ *   4. github_triage_issues - surface stale, busy, or unlabeled issues in a repo
+ *   5. github_release_notes - generate release notes between two refs
+ *   6. github_weekly_digest - summarize what shipped and what is stuck this week
  *
  * Auth: Personal Access Token via environment variable (default GITHUB_TOKEN).
  * Required PAT scopes: repo (private), public_repo (public), read:user.
  */
 
-import type { OpenClawPluginDefinition } from "openclaw/plugin-sdk";
 import { Type } from "@sinclair/typebox";
 import { createGitHubClient } from "./github-client.js";
 import { listReviewPrs } from "./tools/list_review_prs.js";
@@ -22,12 +22,12 @@ import { triageIssues } from "./tools/triage_issues.js";
 import { releaseNotes } from "./tools/release_notes.js";
 import { weeklyDigest } from "./tools/weekly_digest.js";
 
-const plugin: OpenClawPluginDefinition = {
+const plugin = {
   id: "github-workflow",
   name: "GitHub Workflow",
 
-  register(api) {
-    // Resolve config defensively — different OpenClaw versions expose config differently.
+  register(api: any) {
+    // Resolve config defensively because OpenClaw versions expose config differently.
     // Try the documented plugins.entries.<id>.config path; fall back to a flatter path;
     // fall back to env-only defaults if neither is available.
     let pluginConfig: any = {};
@@ -83,7 +83,7 @@ const plugin: OpenClawPluginDefinition = {
           })
         ),
       }),
-      async execute(_id, params) {
+      async execute(_id: string, params: any) {
         const repos = params.repos ?? defaultRepos;
         const result = await gh.withFriendlyErrors(
           () =>
@@ -120,7 +120,7 @@ const plugin: OpenClawPluginDefinition = {
           })
         ),
       }),
-      async execute(_id, params) {
+      async execute(_id: string, params: any) {
         const result = await gh.withFriendlyErrors(
           () =>
             summarizePr(gh, {
@@ -138,7 +138,7 @@ const plugin: OpenClawPluginDefinition = {
     api.registerTool({
       name: "github_list_my_open_prs",
       description:
-        "List pull requests opened by the authenticated user across configured repos. Different from github_list_review_prs which shows PRs others opened that need YOUR review — this is YOUR own work in flight. Groups by status: awaiting review, in review, draft, stale.",
+        "List pull requests opened by the authenticated user across configured repos. Different from github_list_review_prs, which shows PRs others opened that need YOUR review. This is YOUR own work in flight. Groups by status: awaiting review, in review, draft, stale.",
       parameters: Type.Object({
         repos: Type.Optional(
           Type.Array(Type.String(), {
@@ -153,7 +153,7 @@ const plugin: OpenClawPluginDefinition = {
           })
         ),
       }),
-      async execute(_id, params) {
+      async execute(_id: string, params: any) {
         const repos = params.repos ?? defaultRepos;
         const result = await gh.withFriendlyErrors(
           () =>
@@ -189,7 +189,7 @@ const plugin: OpenClawPluginDefinition = {
           })
         ),
       }),
-      async execute(_id, params) {
+      async execute(_id: string, params: any) {
         const result = await gh.withFriendlyErrors(
           () =>
             triageIssues(gh, {
@@ -225,7 +225,7 @@ const plugin: OpenClawPluginDefinition = {
           )
         ),
       }),
-      async execute(_id, params) {
+      async execute(_id: string, params: any) {
         const result = await gh.withFriendlyErrors(
           () =>
             releaseNotes(gh, {
@@ -258,7 +258,7 @@ const plugin: OpenClawPluginDefinition = {
           })
         ),
       }),
-      async execute(_id, params) {
+      async execute(_id: string, params: any) {
         const repos = params.repos ?? defaultRepos;
         if (repos.length === 0) {
           return {

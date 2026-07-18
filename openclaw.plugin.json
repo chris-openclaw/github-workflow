@@ -10,12 +10,12 @@
     "properties": {
       "auth": {
         "type": "object",
-        "description": "GitHub authentication. Use a Personal Access Token (PAT) for v0.1.0; GitHub App support is planned for v0.2.",
+        "description": "GitHub authentication. Personal Access Token (PAT) is currently supported; GitHub App support is planned.",
         "additionalProperties": false,
         "properties": {
           "method": {
             "type": "string",
-            "enum": ["pat", "github-app"],
+            "enum": ["pat"],
             "default": "pat"
           },
           "tokenEnv": {
@@ -25,7 +25,7 @@
           },
           "githubAppId": {
             "type": "string",
-            "description": "Reserved for v0.2 GitHub App support."
+            "description": "Reserved for planned GitHub App support."
           }
         },
         "required": ["method"]
