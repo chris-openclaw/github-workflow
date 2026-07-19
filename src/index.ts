@@ -1,18 +1,25 @@
 /**
  * GitHub Workflow plugin for OpenClaw
  *
- * Registers five agent tools:
- *   1. github_list_review_prs    — list PRs across configured repos that need my review
- *   2. github_summarize_pr        — summarize a single PR with risk signals and review questions
- *   3. github_triage_issues       — surface stale, busy, or unlabeled issues in a repo
- *   4. github_release_notes       — generate release notes between two refs (tags or branches)
- *   5. github_weekly_digest       — across configured repos, "what shipped" and "what's stuck" this week
+ * Registers six agent tools:
+ *   1. github_list_review_prs - list PRs across configured repos that need my review
+ *   2. github_summarize_pr - summarize a PR with risk signals and review questions
+ *   3. github_list_my_open_prs - list PRs opened by the authenticated user
+ *   4. github_triage_issues - surface stale, busy, or unlabeled issues in a repo
+ *   5. github_release_notes - generate release notes between two refs
+ *   6. github_weekly_digest - summarize what shipped and what is stuck this week
  *
  * Auth: Personal Access Token via environment variable (default GITHUB_TOKEN).
  * Required PAT scopes: repo (private), public_repo (public), read:user.
  */
 
-import type { OpenClawPluginDefinition } from "openclaw/plugin-sdk";
+import {
+  readNumberParam,
+  readStringArrayParam,
+  readStringParam,
+  type OpenClawPluginDefinition,
+} from "openclaw/plugin-sdk/core";
+import { textResult } from "openclaw/plugin-sdk/tool-results";
 import { Type } from "@sinclair/typebox";
 import { createGitHubClient } from "./github-client.js";
 import { listReviewPrs } from "./tools/list_review_prs.js";
@@ -27,46 +34,25 @@ const plugin: OpenClawPluginDefinition = {
   name: "GitHub Workflow",
 
   register(api) {
-    // Resolve config defensively — different OpenClaw versions expose config differently.
-    // Try the documented plugins.entries.<id>.config path; fall back to a flatter path;
-    // fall back to env-only defaults if neither is available.
-    let pluginConfig: any = {};
-    try {
-      const cfg: any = (api as any).config;
-      if (cfg) {
-        if (typeof cfg.get === "function") {
-          pluginConfig =
-            cfg.get("plugins.entries.github-workflow.config") ??
-            cfg.get("plugins.github-workflow") ??
-            {};
-        } else if (typeof cfg === "object") {
-          // If config is a plain object, try nested access.
-          pluginConfig =
-            cfg?.plugins?.entries?.["github-workflow"]?.config ??
-            cfg?.plugins?.["github-workflow"] ??
-            {};
-        }
-      }
-    } catch (err) {
-      (api as any).logger?.warn?.(`[github-workflow] Failed to read plugin config: ${err}`);
-    }
-
-    const tokenEnv: string = pluginConfig?.auth?.tokenEnv ?? "GITHUB_TOKEN";
+    const pluginConfig = api.pluginConfig ?? {};
+    const authConfig = asToolParamsRecord(pluginConfig.auth);
+    const tokenEnv = readStringParam(authConfig, "tokenEnv") ?? "GITHUB_TOKEN";
     const token = process.env[tokenEnv];
 
     if (!token) {
-      (api as any).logger?.warn?.(
+      api.logger.warn(
         `[github-workflow] No token found in env var "${tokenEnv}". ` +
           `Tools will return auth errors until a PAT is set. Required scopes: repo, read:user.`
       );
     }
 
     const gh = createGitHubClient({ token });
-    const defaultRepos: string[] = pluginConfig?.defaultRepos ?? [];
+    const defaultRepos = readStringArrayParam(pluginConfig, "defaultRepos") ?? [];
 
     // ---- Tool 1: List PRs needing my review ----
     api.registerTool({
       name: "github_list_review_prs",
+      label: "List Review Pull Requests",
       description:
         "List open pull requests that the authenticated user has been requested to review, across configured default repos and optionally additional repos. Returns PR title, author, age, repo, URL, and a one-line risk hint.",
       parameters: Type.Object({
@@ -84,22 +70,24 @@ const plugin: OpenClawPluginDefinition = {
         ),
       }),
       async execute(_id, params) {
-        const repos = params.repos ?? defaultRepos;
+        const values = asToolParamsRecord(params);
+        const repos = readStringArrayParam(values, "repos") ?? defaultRepos;
         const result = await gh.withFriendlyErrors(
           () =>
             listReviewPrs(gh, {
               repos,
-              maxAgeDays: params.maxAgeDays ?? 30,
+              maxAgeDays: readNumberParam(values, "maxAgeDays", { positiveInteger: true }) ?? 30,
             }),
           "list_review_prs"
         );
-        return { content: [{ type: "text", text: result }] };
+        return textResult(result, {});
       },
     });
 
     // ---- Tool 2: Summarize a single PR ----
     api.registerTool({
       name: "github_summarize_pr",
+      label: "Summarize Pull Request",
       description:
         "Summarize a pull request. Returns: what changed (files and intent), risk areas (auth, migrations, public APIs, large diffs), and 3-5 suggested review questions to ask the author. If prNumber is omitted, summarizes the most recently opened PR in the repo (handy for 'summarize the latest PR in X').",
       parameters: Type.Object({
@@ -121,24 +109,29 @@ const plugin: OpenClawPluginDefinition = {
         ),
       }),
       async execute(_id, params) {
+        const values = asToolParamsRecord(params);
+        const repo = readStringParam(values, "repo", { required: true });
+        const prNumber = readNumberParam(values, "prNumber", { positiveInteger: true });
+        const depth = readSummaryDepth(values);
         const result = await gh.withFriendlyErrors(
           () =>
             summarizePr(gh, {
-              repo: params.repo,
-              prNumber: params.prNumber,
-              depth: params.depth ?? "standard",
+              repo,
+              prNumber,
+              depth,
             }),
-          `summarize_pr(${params.repo}${params.prNumber ? `#${params.prNumber}` : " latest"})`
+          `summarize_pr(${repo}${prNumber ? `#${prNumber}` : " latest"})`
         );
-        return { content: [{ type: "text", text: result }] };
+        return textResult(result, {});
       },
     });
 
     // ---- Tool 2b (new in 0.2): List PRs I opened ----
     api.registerTool({
       name: "github_list_my_open_prs",
+      label: "List My Open Pull Requests",
       description:
-        "List pull requests opened by the authenticated user across configured repos. Different from github_list_review_prs which shows PRs others opened that need YOUR review — this is YOUR own work in flight. Groups by status: awaiting review, in review, draft, stale.",
+        "List pull requests opened by the authenticated user across configured repos. Different from github_list_review_prs, which shows PRs others opened that need YOUR review. This is YOUR own work in flight. Groups by status: awaiting review, in review, draft, stale.",
       parameters: Type.Object({
         repos: Type.Optional(
           Type.Array(Type.String(), {
@@ -154,22 +147,24 @@ const plugin: OpenClawPluginDefinition = {
         ),
       }),
       async execute(_id, params) {
-        const repos = params.repos ?? defaultRepos;
+        const values = asToolParamsRecord(params);
+        const repos = readStringArrayParam(values, "repos") ?? defaultRepos;
         const result = await gh.withFriendlyErrors(
           () =>
             listMyOpenPrs(gh, {
               repos,
-              staleAfterDays: params.staleAfterDays ?? 14,
+              staleAfterDays: readNumberParam(values, "staleAfterDays", { positiveInteger: true }) ?? 14,
             }),
           "list_my_open_prs"
         );
-        return { content: [{ type: "text", text: result }] };
+        return textResult(result, {});
       },
     });
 
     // ---- Tool 3: Triage issues in a repo ----
     api.registerTool({
       name: "github_triage_issues",
+      label: "Triage GitHub Issues",
       description:
         "Surface issues in a repo that need attention: stale (no activity in N days), un-triaged (no labels), high-comment heat, or assigned to me. Returns a categorized list with URLs and quick-action suggestions.",
       parameters: Type.Object({
@@ -190,22 +185,25 @@ const plugin: OpenClawPluginDefinition = {
         ),
       }),
       async execute(_id, params) {
+        const values = asToolParamsRecord(params);
+        const repo = readStringParam(values, "repo", { required: true });
         const result = await gh.withFriendlyErrors(
           () =>
             triageIssues(gh, {
-              repo: params.repo,
-              staleAfterDays: params.staleAfterDays ?? 30,
-              includeAssignedToMe: params.includeAssignedToMe ?? true,
+              repo,
+              staleAfterDays: readNumberParam(values, "staleAfterDays", { positiveInteger: true }) ?? 30,
+              includeAssignedToMe: readOptionalBoolean(values, "includeAssignedToMe") ?? true,
             }),
-          `triage_issues(${params.repo})`
+          `triage_issues(${repo})`
         );
-        return { content: [{ type: "text", text: result }] };
+        return textResult(result, {});
       },
     });
 
     // ---- Tool 4: Release notes between refs ----
     api.registerTool({
       name: "github_release_notes",
+      label: "Generate Release Notes",
       description:
         "Generate human-readable release notes for the commits between two refs (tags, branches, or SHAs). Groups changes by type (features, fixes, breaking, internal), pulls PR titles where available, and produces both a short summary and a full Markdown release note.",
       parameters: Type.Object({
@@ -226,23 +224,29 @@ const plugin: OpenClawPluginDefinition = {
         ),
       }),
       async execute(_id, params) {
+        const values = asToolParamsRecord(params);
+        const repo = readStringParam(values, "repo", { required: true });
+        const base = readStringParam(values, "base", { required: true });
+        const head = readStringParam(values, "head", { required: true });
+        const style = readReleaseNotesStyle(values);
         const result = await gh.withFriendlyErrors(
           () =>
             releaseNotes(gh, {
-              repo: params.repo,
-              base: params.base,
-              head: params.head,
-              style: params.style ?? "keepachangelog",
+              repo,
+              base,
+              head,
+              style,
             }),
-          `release_notes(${params.repo} ${params.base}...${params.head})`
+          `release_notes(${repo} ${base}...${head})`
         );
-        return { content: [{ type: "text", text: result }] };
+        return textResult(result, {});
       },
     });
 
     // ---- Tool 5: Weekly digest ----
     api.registerTool({
       name: "github_weekly_digest",
+      label: "Generate Weekly Digest",
       description:
         "Across all configured default repos, produce a 'what shipped this week and what's stuck' digest. Pulls merged PRs from the last 7 days, lists currently open PRs sorted by age, and surfaces any stale or unlabeled issues.",
       parameters: Type.Object({
@@ -259,36 +263,55 @@ const plugin: OpenClawPluginDefinition = {
         ),
       }),
       async execute(_id, params) {
-        const repos = params.repos ?? defaultRepos;
+        const values = asToolParamsRecord(params);
+        const repos = readStringArrayParam(values, "repos") ?? defaultRepos;
         if (repos.length === 0) {
-          return {
-            content: [
-              {
-                type: "text",
-                text:
-                  "No repos configured. Add some to `plugins.github-workflow.defaultRepos` in your OpenClaw config, " +
-                  "or pass the `repos` parameter to this tool.",
-              },
-            ],
-          };
+          return textResult(
+            "No repos configured. Add some to `plugins.github-workflow.defaultRepos` in your OpenClaw config, " +
+              "or pass the `repos` parameter to this tool.",
+            {}
+          );
         }
         const result = await gh.withFriendlyErrors(
           () =>
             weeklyDigest(gh, {
               repos,
-              days: params.days ?? 7,
+              days: readNumberParam(values, "days", { positiveInteger: true }) ?? 7,
             }),
           "weekly_digest"
         );
-        return { content: [{ type: "text", text: result }] };
+        return textResult(result, {});
       },
     });
 
-    (api as any).logger?.info?.(
+    api.logger.info(
       `[github-workflow] Registered 6 tools. Default repos: ${defaultRepos.length}. ` +
         `Auth: ${token ? "OK" : "MISSING"}.`
     );
   },
 };
+
+function readOptionalBoolean(values: Record<string, unknown>, key: string): boolean | undefined {
+  const value = values[key];
+  return typeof value === "boolean" ? value : undefined;
+}
+
+function asToolParamsRecord(params: unknown): Record<string, unknown> {
+  return typeof params === "object" && params !== null && !Array.isArray(params)
+    ? (params as Record<string, unknown>)
+    : {};
+}
+
+function readSummaryDepth(values: Record<string, unknown>): "quick" | "standard" | "deep" {
+  const value = readStringParam(values, "depth");
+  return value === "quick" || value === "deep" ? value : "standard";
+}
+
+function readReleaseNotesStyle(
+  values: Record<string, unknown>
+): "keepachangelog" | "simple" | "conventional" {
+  const value = readStringParam(values, "style");
+  return value === "simple" || value === "conventional" ? value : "keepachangelog";
+}
 
 export default plugin;

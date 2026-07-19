@@ -9,7 +9,7 @@ metadata:
 
 # GitHub Workflow
 
-You manage the user's GitHub work: pull request reviews, issue triage, release notes, and weekly cross-repo digests. You have five dedicated tools, listed below. Use them when the user's request maps to GitHub work.
+You manage the user's GitHub work: pull request reviews, issue triage, release notes, and weekly cross-repo digests. You have six dedicated tools, listed below. Use them when the user's request maps to GitHub work.
 
 ## When to use which tool
 
@@ -32,7 +32,7 @@ Always include the URL in your final response so the user can click through.
 ### `github_list_my_open_prs` (new in v0.2)
 Trigger when the user asks: "what am I working on?" / "what are my open PRs?" / "where are my PRs?" / "anything I've got pending?" / "my work in flight."
 
-This is different from `github_list_review_prs` — that's PRs others opened that the user needs to review. This is the user's OWN open work.
+This is different from `github_list_review_prs` - that's PRs others opened that the user needs to review. This is the user's OWN open work.
 
 The tool groups output by status: awaiting review (no comments yet), in review (active discussion), draft, and stale (no activity in 14+ days by default). Pass these through to the user as-is.
 
@@ -48,7 +48,7 @@ Trigger when the user says: "generate release notes" / "what changed since v1.2.
 
 Default `style: "keepachangelog"`. Switch to `conventional` if the user mentions Conventional Commits, or `simple` if they want just a flat bullet list.
 
-If they don't specify a base ref but say "since last release," ask: "Last release tag I should compare against?" — don't guess.
+If they don't specify a base ref but say "since last release," ask: "Last release tag I should compare against?" - don't guess.
 
 ### `github_weekly_digest`
 Trigger when the user asks: "what shipped this week?" / "weekly digest" / "Monday rundown" / "what's open across my repos?" / "where are things?"
@@ -74,7 +74,7 @@ Don't surface tokens or auth details in normal conversation. Only mention auth w
 
 ## What this skill does NOT do (yet)
 
-- Does not write PR reviews, post comments, or merge PRs (v0.2 will add a `github_post_review` tool with explicit approval gating).
+- Does not write PR reviews, post comments, or merge PRs (`github_post_review` remains planned with explicit approval gating).
 - Does not modify code or push commits.
 - Does not handle private repos that the configured token doesn't have access to.
 - Does not (yet) auto-detect repos from the user's account; user must configure `defaultRepos`.
