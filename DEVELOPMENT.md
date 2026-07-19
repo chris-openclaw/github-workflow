@@ -20,6 +20,7 @@ github-workflow/
 │   ├── github-client.ts       # Octokit wrapper with lazy auth
 │   └── tools/
 │       ├── list_review_prs.ts
+│       ├── list_my_open_prs.ts
 │       ├── summarize_pr.ts
 │       ├── triage_issues.ts
 │       ├── release_notes.ts
@@ -51,7 +52,7 @@ cd plugins/github-workflow
 npm install
 ```
 
-This pulls in `@octokit/rest` and `@sinclair/typebox`. `openclaw` itself is a peer dependency — you don't need to install it here; OpenClaw provides it at runtime.
+This pulls in `@octokit/rest` and `@sinclair/typebox`. `openclaw` itself is a peer dependency - you don't need to install it here; OpenClaw provides it at runtime.
 
 ### 3. Set the GITHUB_TOKEN env var
 
@@ -91,17 +92,17 @@ Check it loaded:
 openclaw plugins inspect github-workflow
 ```
 
-You should see five registered tools.
+You should see six registered tools.
 
 ---
 
 ## How OpenClaw loads this plugin
 
-OpenClaw uses **jiti** to load TypeScript modules at runtime — no separate build step needed. The flow:
+OpenClaw uses **jiti** to load TypeScript modules at runtime - no separate build step needed. The flow:
 
 1. OpenClaw reads `openclaw.plugin.json` to discover the plugin.
 2. It loads `src/index.ts` via jiti (which compiles TS in-memory).
-3. Our `register(api)` function runs and calls `api.registerTool(...)` five times.
+3. Our `register(api)` function runs and calls `api.registerTool(...)` six times.
 4. The agent now has access to the tools by name in its tool palette.
 5. The companion skill (`skills/github-workflow/SKILL.md`) tells the agent how to use them.
 
@@ -143,18 +144,17 @@ Useful for verifying a tool works before relying on the LLM to call it correctly
 ## Path to first publish
 
 1. ✅ Scaffold complete (this commit)
-2. **Implement and test locally** — install in your dev OpenClaw, make sure each tool returns clean output against your real repos
-3. **Write evals** — create `evals/evals.json` with 3-5 test prompts per tool (similar to your skill evals)
-4. **Push to GitHub** — `github.com/chris-openclaw/github-workflow` as a new repo
-5. **Publish to ClawHub** — `clawhub publish ./plugins/github-workflow`
+2. **Implement and test locally** - install in your dev OpenClaw, make sure each tool returns clean output against your real repos
+3. **Write evals** - create `evals/evals.json` with 3-5 test prompts per tool (similar to your skill evals)
+4. **Push to GitHub** - `github.com/chris-openclaw/github-workflow` as a new repo
+5. **Publish to ClawHub** - `clawhub publish ./plugins/github-workflow`
    - First-time plugins go through ClawHub's review (sometimes; check current policy)
    - The plugin appears at `clawhub.ai/plugins/github-workflow`
 
 ---
 
-## Known TODOs for v0.1 → v0.2
+## Known TODOs after v0.2
 
-- [ ] Add `tsconfig.json` (jiti is forgiving but type-checking with `tsc --noEmit` in CI would help)
 - [ ] Add `evals/evals.json` with prompts for each tool
 - [ ] Pagination for `triage_issues` (currently caps at 100 issues)
 - [ ] Pagination for `release_notes` (compare API has a 250-commit limit per call)
@@ -169,7 +169,7 @@ Useful for verifying a tool works before relying on the LLM to call it correctly
 
 **Why a thin Octokit wrapper instead of using Octokit directly?**
 - Lets us add caching, rate-limit handling, and auth method switching (PAT vs App) in one place later
-- Makes tools more testable — we can mock `GitHubClient` instead of mocking Octokit
+- Makes tools more testable - we can mock `GitHubClient` instead of mocking Octokit
 
 **Why is the agent guidance in a SKILL.md instead of inside the plugin code?**
 - OpenClaw plugins can ship skills via the `skills/` directory in the manifest. The skill is loaded and applied automatically when the plugin is enabled. This separates the tool *interface* (code) from the tool *usage policy* (markdown). Easier to iterate on tone and trigger logic without touching code.
